@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Aboneliklerim</title>
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Aboneliklerim">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#eef2f1;--card:#fff;--ink:#14292b;--soft:#526769;--line:#d3dddb;--main:#0c5a5e;--on:#fff;--warn:#8a4b00;--warnbg:#fff1da;--bad:#a52a2a}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1b1c;--card:#182829;--ink:#e6efee;--soft:#9db2b2;--line:#2d4041;--main:#7fd0cc;--on:#0b2526;--warn:#ffcf8a;--warnbg:#3a2a12;--bad:#ff9d94}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:auto;padding:24px 16px calc(48px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}
+h1{font-size:1.35rem;margin:0}h2{font-size:1.05rem;margin:0}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:8px}
+button{border:1px solid var(--line);background:var(--card);padding:8px 14px;cursor:pointer}
+button.main{background:var(--main);color:var(--on);border-color:var(--main);font-weight:600}
+button.bad{color:var(--bad)}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+.totals{display:grid;grid-template-columns:1.4fr 1fr;background:var(--main);color:var(--on);border-radius:14px}
+.totals>div{padding:20px;min-width:0}
+.totals>div+div{border-left:1px solid color-mix(in srgb,var(--on) 25%,transparent)}
+.big{font-size:clamp(1.5rem,6vw,2.6rem);font-weight:700;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.year .big{font-size:clamp(1.15rem,4.4vw,1.8rem)}
+@media(max-width:480px){.totals{grid-template-columns:1fr}.totals>div{padding:16px 20px}.totals>div+div{border-left:0;border-top:1px solid color-mix(in srgb,var(--on) 25%,transparent)}}
+section{margin-top:28px}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px;flex-wrap:wrap}
+.soft,.note{color:var(--soft);font-size:.9rem}
+.note{margin:8px 0 0}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:12px}
+li{display:flex;align-items:center;gap:8px 12px;padding:12px 14px;flex-wrap:wrap}
+li+li{border-top:1px solid var(--line)}
+li .who{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
+li .who b{display:block}
+.amt{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.amt small{display:block;font-weight:400;color:var(--soft)}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:18px;color:var(--soft);margin:0}
+.ask ul,.alert{background:var(--warnbg);border-color:var(--warn)}
+.ask h2,.alert{color:var(--warn)}
+.alert{border:1px solid;border-radius:10px;padding:12px;margin-bottom:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);padding:20px;width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:#0009}
+label,legend{display:block;font-weight:600;margin:14px 0 4px;padding:0}
+input:not([type=radio]),select{width:100%;min-width:0;border:1px solid var(--soft);background:var(--bg);padding:8px 10px}
+fieldset{border:0;margin:0;padding:0}
+.kind label{display:flex;gap:10px;align-items:center;font-weight:400;margin:0;min-height:44px}
+.kind input{min-height:0;width:20px;height:20px;accent-color:var(--main)}
+.two{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.err{color:var(--bad);margin:12px 0 0;font-weight:600}
+#toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:10px;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 24px)}
+#toast button{background:transparent;color:inherit;border-color:currentColor}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Aboneliklerim</h1><button class="main" id="add">Harcama ekle</button></header>
+<div class="alert" id="storeErr" role="alert" hidden></div>
+<div class="totals">
+  <div><div>Aylık toplam</div><div class="big" id="month"></div></div>
+  <div class="year"><div>Yıllık toplam</div><div class="big" id="year"></div></div>
+</div>
+<p class="note" id="totalNote"></p>
+<section class="ask" id="askSec" hidden><div class="head"><h2>Bunlar abonelik mi?</h2><span class="soft">Cevaplayana kadar toplama katılmaz</span></div><ul id="ask"></ul></section>
+<section><div class="head"><h2>Önümüzdeki 7 gün</h2><span class="soft" id="soonSum"></span></div><div id="soon"></div></section>
+<section><div class="head"><h2>Aboneliklerin</h2><span class="soft" id="count"></span></div><div id="subs"></div></section>
+<section id="onceSec" hidden><div class="head"><h2>Tek seferlik harcamalar</h2><span class="soft">Toplama katılmaz</span></div><ul id="once"></ul></section>
+<section><div class="head"><h2>Yedek</h2></div>
+<p class="soft" style="margin:0 0 10px">Kayıtların yalnız bu cihazda, bu tarayıcıda durur. Tarayıcı verilerini silersen onlar da silinir. Ara sıra yedek al; başka bir cihaza geçerken de aynı dosyayı kullan.</p>
+<div class="row"><button id="exp">Yedek indir</button><button id="imp">Yedekten yükle</button><input type="file" id="file" accept=".json,application/json" aria-label="Yedek dosyası" hidden></div></section>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgT"><form id="form" novalidate>
+<h2 id="dlgT"></h2>
+<label for="name">Adı</label><input id="name" maxlength="80" autocomplete="off">
+<div class="two"><div><label for="amount">Tutar</label><input id="amount" inputmode="decimal" autocomplete="off" aria-describedby="read"></div>
+<div><label for="cur">Para birimi</label><select id="cur"><option value="TRY">TL</option><option value="USD">Dolar</option><option value="EUR">Euro</option></select></div></div>
+<div class="soft" id="read" aria-live="polite"></div>
+<fieldset class="kind"><legend>Bu harcama düzenli olarak yenileniyor mu?</legend>
+<label><input type="radio" name="kind" value="sub">Evet, abonelik</label>
+<label><input type="radio" name="kind" value="once">Hayır, tek seferlik</label>
+<label><input type="radio" name="kind" value="ask">Emin değilim, sonra sor</label></fieldset>
+<div id="subF" hidden>
+<label for="every">Ne sıklıkta ödüyorsun?</label><select id="every"><option value="">Seç</option><option value="w1">Haftada bir</option><option value="m1">Ayda bir</option><option value="m3">3 ayda bir</option><option value="m6">6 ayda bir</option><option value="m12">Yılda bir</option></select>
+<label for="date">Son veya sonraki ödeme tarihi</label><input type="date" id="date" min="2000-01-01" max="2099-12-31"><div class="soft">Sonraki yenilemeler bu tarihten hesaplanır.</div></div>
+<p class="err" id="err" role="alert" hidden></p>
+<div class="row" style="margin-top:20px"><button class="main">Kaydet</button><button type="button" id="cancel">Vazgeç</button><button type="button" class="bad" id="del" style="margin-left:auto">Sil</button></div>
+</form></dialog>
+<div id="toast" role="status" hidden><span></span><button>Geri al</button></div>
+
+<script>
+"use strict";
+const KEY="aboneliklerim.v1", $=id=>document.getElementById(id);
+const EVERY={w1:["haftada bir",52],m1:["ayda bir",12],m3:["3 ayda bir",4],m6:["6 ayda bir",2],m12:["yılda bir",1]};
+const CURS=["TRY","USD","EUR"];
+let items=[], editing=null, loadFailed=false, toastTimer;
+
+/* Tutarlar kuruş olarak tam sayı tutulur. */
+function parseAmount(s){
+  s=s.replace(/[\s₺$€]/g,"");
+  if(/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s)) s=s.replace(/\./g,"").replace(",",".");
+  else if(/^\d{1,3}(,\d{3})+\.\d{1,2}$/.test(s)) s=s.replace(/,/g,"");
+  else if(/^\d+([.,]\d{1,2})?$/.test(s)) s=s.replace(",",".");
+  else return null;
+  const c=Math.round(Number(s)*100);
+  return c>0&&c<=1e11?c:null;
+}
+const money=(c,cur)=>new Intl.NumberFormat("tr-TR",{style:"currency",currency:cur}).format(c/100);
+const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+function parseDate(s){
+  const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||""); if(!m||+m[1]<2000||+m[1]>2099) return null;
+  const d=new Date(+m[1],m[2]-1,+m[3]);
+  return d.getMonth()===m[2]-1&&d.getDate()===+m[3]?d:null;
+}
+/* Her tarih ilk tarihten hesaplanır; böylece ayın 31'i şubattan sonra 28'e kaymaz. */
+function occurrence(a,every,k){
+  const n=+every.slice(1)*k;
+  if(every[0]==="w") return new Date(a.getFullYear(),a.getMonth(),a.getDate()+7*n);
+  const last=new Date(a.getFullYear(),a.getMonth()+n+1,0).getDate();
+  return new Date(a.getFullYear(),a.getMonth()+n,Math.min(a.getDate(),last));
+}
+function upcoming(it,from,days){
+  const a=parseDate(it.date), end=new Date(from.getFullYear(),from.getMonth(),from.getDate()+days), out=[];
+  let k=0; while(occurrence(a,it.every,k)<from) k++;
+  const next=occurrence(a,it.every,k);
+  for(let d=next;d<=end;d=occurrence(a,it.every,++k)) out.push(d);
+  return {next,out};
+}
+const dayGap=d=>Math.round((d-today())/864e5);
+const dateText=d=>d.toLocaleDateString("tr-TR",{day:"numeric",month:"long",...(d.getFullYear()!==today().getFullYear()&&{year:"numeric"})});
+const gapText=n=>n===0?"Bugün":n===1?"Yarın":n+" gün sonra";
+function sums(rows){const t={};for(const [c,cur] of rows)t[cur]=(t[cur]||0)+c;return t}
+function sumText(t){const p=CURS.filter(c=>t[c]).map(c=>money(t[c],c));return p.length?p.join(" + "):money(0,"TRY")}
+
+function clean(x){
+  if(!x||typeof x.name!=="string"||!x.name.trim()||!Number.isInteger(x.cents)||x.cents<=0||x.cents>1e11||!CURS.includes(x.cur)||!["sub","once","ask"].includes(x.kind)) return null;
+  const o={id:typeof x.id==="string"&&x.id?x.id:newId(),name:x.name.trim().slice(0,80),cents:x.cents,cur:x.cur,kind:x.kind,every:"",date:""};
+  if(x.kind==="sub"){ if(!Object.hasOwn(EVERY,x.every)||!parseDate(x.date)) return null; o.every=x.every;o.date=x.date }
+  return o;
+}
+let seq=0; const newId=()=>Date.now().toString(36)+"-"+(seq++)+"-"+Math.random().toString(36).slice(2,7);
+function readList(text){
+  const j=JSON.parse(text); if(!j||!Array.isArray(j.items)) throw Error();
+  const r=j.items.map(clean); if(r.includes(null)) throw Error();
+  const seen=new Set();for(const o of r){if(seen.has(o.id))o.id=newId();seen.add(o.id)}
+  return r;
+}
+function showStoreErr(t){$("storeErr").textContent=t;$("storeErr").hidden=!t}
+function load(){
+  try{const s=localStorage.getItem(KEY);items=s?readList(s):[];loadFailed=false;showStoreErr("")}
+  catch{loadFailed=true;items=[];showStoreErr("Kayıtlar okunamadı. Üzerlerine yazmamak için kaydetme kapalı. Bu dosyayı Safari veya Chrome gibi bir tarayıcıda aç ya da yedeğinden yükle.")}
+}
+function commit(next,force){
+  if(loadFailed&&!force) return false;
+  try{localStorage.setItem(KEY,JSON.stringify({version:1,items:next}))}
+  catch{showStoreErr("Kaydedilemedi: bu tarayıcı verileri saklamaya izin vermiyor. Dosyayı Safari veya Chrome gibi bir tarayıcıda aç.");return false}
+  items=next;loadFailed=false;showStoreErr("");render();return true;
+}
+
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function btn(t,fn,aria,cls){const b=el("button",cls,t);b.type="button";if(aria)b.setAttribute("aria-label",aria);b.onclick=fn;return b}
+function line(it,sub,amtSmall,...btns){
+  const li=el("li"),w=el("div","who"),a=el("div","amt",money(it.cents,it.cur));
+  w.append(el("b","",it.name));if(sub)w.append(el("span","soft",sub));
+  if(amtSmall)a.append(el("small","",amtSmall));li.append(w,a,...btns);return li;
+}
+const edit=it=>btn("Düzenle",()=>openForm(it),it.name+" kaydını düzenle");
+function fill(box,rows,empty){
+  if(!rows.length) return box.replaceChildren(el("p","empty",empty));
+  const ul=el("ul");ul.append(...rows);box.replaceChildren(ul);
+}
+function render(){
+  const now=today(), subs=items.filter(i=>i.kind==="sub").map(i=>({it:i,...upcoming(i,now,7)})).sort((a,b)=>a.next-b.next);
+  const year=sums(subs.map(({it})=>[it.cents*EVERY[it.every][1],it.cur]));
+  const month=Object.fromEntries(Object.entries(year).map(([c,v])=>[c,v/12]));
+  $("month").textContent=sumText(month);$("year").textContent=sumText(year);
+  const notes=[];
+  if(subs.some(s=>s.it.every!=="m1")) notes.push("Aylık olmayan ödemeler aya bölünerek ortalamaya katılır.");
+  if(Object.keys(year).some(c=>c!=="TRY")) notes.push("İnternet kullanılmadığı için döviz TL'ye çevrilmez, ayrı gösterilir.");
+  $("totalNote").textContent=notes.join(" ");
+  const soon=subs.flatMap(s=>s.out.map(d=>({it:s.it,d}))).sort((a,b)=>a.d-b.d);
+  $("soonSum").textContent=soon.length?"Toplam "+sumText(sums(soon.map(s=>[s.it.cents,s.it.cur]))):"";
+  fill($("soon"),soon.map(s=>line(s.it,gapText(dayGap(s.d))+", "+dateText(s.d))),subs.length?"Önümüzdeki 7 günde yenilenecek abonelik yok.":"Abonelik ekleyince yaklaşan ödemeler burada görünür.");
+  $("count").textContent=subs.length?subs.length+" abonelik":"";
+  fill($("subs"),subs.map(s=>line(s.it,"Sonraki ödeme: "+dateText(s.next),EVERY[s.it.every][0],edit(s.it))),"Henüz abonelik yok. \"Harcama ekle\" ile ilkini gir.");
+  const ask=items.filter(i=>i.kind==="ask"), once=items.filter(i=>i.kind==="once");
+  $("askSec").hidden=!ask.length;$("onceSec").hidden=!once.length;
+  $("ask").replaceChildren(...ask.map(it=>line(it,"Düzenli olarak yenileniyor mu?","",btn("Evet, abonelik",()=>openForm(it,"sub"),it.name+": evet, abonelik"),btn("Hayır, tek seferlik",()=>commit(items.map(x=>x.id===it.id?{...x,kind:"once"}:x)),it.name+": hayır, tek seferlik"),edit(it))));
+  $("once").replaceChildren(...once.map(it=>line(it,"","",edit(it))));
+}
+
+const kind=()=>document.querySelector("[name=kind]:checked")?.value;
+function syncForm(){
+  $("subF").hidden=kind()!=="sub";
+  const v=$("amount").value.trim(),c=parseAmount(v);
+  $("read").textContent=!v?"":c?"Okunan tutar: "+money(c,$("cur").value):"Tutarı 149,99 gibi yaz.";
+}
+function openForm(it,k){
+  editing=it?it.id:null;$("form").reset();$("err").hidden=true;
+  $("dlgT").textContent=it?"Harcamayı düzenle":"Harcama ekle";$("del").hidden=!it;
+  if(it){$("name").value=it.name;$("amount").value=(it.cents/100).toFixed(2).replace(".",",");$("cur").value=it.cur;$("every").value=it.every;$("date").value=it.date}
+  const sel=k||it?.kind;document.querySelectorAll("[name=kind]").forEach(r=>r.checked=r.value===sel);
+  syncForm();$("dlg").showModal();(k==="sub"?$("every"):$("name")).focus();
+}
+function fail(t,id){$("err").textContent=t;$("err").hidden=false;(id?$(id):document.querySelector("[name=kind]")).focus()}
+$("form").onsubmit=e=>{
+  e.preventDefault();
+  const name=$("name").value.trim(),cents=parseAmount($("amount").value),k=kind();
+  if(!name) return fail("Harcamanın adını yaz.","name");
+  if(!cents) return fail("Geçerli bir tutar yaz, örneğin 149,99.","amount");
+  if(!k) return fail("Abonelik mi, tek seferlik mi? Bilmiyorsan \"Emin değilim\" seç.");
+  if(k==="sub"&&!$("every").value) return fail("Ne sıklıkta ödediğini seç.","every");
+  if(k==="sub"&&!parseDate($("date").value)) return fail("Bir ödeme tarihi seç.","date");
+  const o={id:editing||newId(),name,cents,cur:$("cur").value,kind:k,every:k==="sub"?$("every").value:"",date:k==="sub"?$("date").value:""};
+  /* Kayıt başka sekmede silindiyse düzenleme kaybolmasın, yeniden eklensin. */
+  if(commit(items.some(x=>x.id===o.id)?items.map(x=>x.id===o.id?o:x):[...items,o])) $("dlg").close();
+  else fail("Kaydedilemedi. Ayrıntı sayfanın üstünde.","name");
+};
+$("form").oninput=syncForm;
+$("add").onclick=()=>openForm();$("cancel").onclick=()=>$("dlg").close();
+$("del").onclick=()=>{
+  const gone=items.find(x=>x.id===editing);
+  if(!gone) return $("dlg").close();
+  if(commit(items.filter(x=>x.id!==editing))){$("dlg").close();toast(gone.name+" silindi.",()=>commit([...items,gone]))}
+};
+function toast(t,undo){
+  const b=$("toast");clearTimeout(toastTimer);b.firstElementChild.textContent=t;b.hidden=false;
+  b.lastElementChild.hidden=!undo;b.lastElementChild.onclick=()=>{b.hidden=true;undo()};
+  toastTimer=setTimeout(()=>b.hidden=true,8000);
+}
+$("exp").onclick=async()=>{
+  if(!items.length) return toast("Yedeklenecek kayıt yok.");
+  const d=today(),p=n=>String(n).padStart(2,"0"),a=el("a");
+  const file=new File([JSON.stringify({version:1,items},null,2)],`aboneliklerim-yedek-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}.json`,{type:"application/json"});
+  if("standalone" in navigator&&navigator.canShare?.({files:[file]})){
+    try{await navigator.share({files:[file]});return}catch(e){if(e.name==="AbortError")return}
+  }
+  a.href=URL.createObjectURL(file);a.download=file.name;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
+};
+$("imp").onclick=()=>$("file").click();
+$("file").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;let next;
+  try{next=readList(await f.text())}catch{e.target.value="";return toast("Bu dosya geçerli bir yedek değil. Kayıtların değişmedi.")}
+  e.target.value="";
+  if((items.length||loadFailed)&&!confirm(`Bu cihazdaki kayıtların yerine yedekteki ${next.length} kayıt geçecek. Devam edilsin mi?`)) return;
+  if(commit(next,true)) toast(next.length+" kayıt yüklendi.");
+};
+addEventListener("storage",e=>{if(e.key===KEY||e.key===null){load();render()}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
+load();render();
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
